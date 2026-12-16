@@ -12,26 +12,40 @@ $root = $PSScriptRoot
 $tmp  = Join-Path $env:TEMP "hanoch-mapbase-$sha"
 $zip  = "$tmp.zip"
 
-if (-not (Test-Path $zip)) {
-    Write-Host "Downloading Mapbase (about 350-400 MB, no progress bar; can take 5-20 minutes)..."
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $ProgressPreference = 'SilentlyContinue'
-    Invoke-WebRequest "https://codeload.github.com/mapbase-source/source-sdk-2013/zip/$sha" -OutFile "$zip.part"
-    Move-Item "$zip.part" $zip
-}
+$done = Join-Path $tmp '.unpacked'
+$src  = Join-Path $tmp "source-sdk-2013-$sha"
 
-if (-not (Test-Path $tmp)) {
+if (-not (Test-Path $done)) {
+    if (-not (Test-Path $zip)) {
+        Write-Host "Downloading Mapbase (about 350-400 MB, no progress bar; can take 5-20 minutes)..."
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest "https://codeload.github.com/mapbase-source/source-sdk-2013/zip/$sha" -OutFile "$zip.part"
+        Move-Item "$zip.part" $zip
+    }
+
     Write-Host "Unpacking (this can take a few minutes)..."
+    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
     New-Item -ItemType Directory -Path $tmp | Out-Null
+    $ok = $true
     if (Get-Command tar.exe -ErrorAction SilentlyContinue) {
         tar.exe -xf $zip -C $tmp
+        if ($LASTEXITCODE -ne 0) { $ok = $false }
     } else {
-        Expand-Archive -Path $zip -DestinationPath $tmp
+        try { Expand-Archive -Path $zip -DestinationPath $tmp } catch { $ok = $false }
     }
-}
 
-$src = Join-Path $tmp "source-sdk-2013-$sha"
-if (-not (Test-Path $src)) { throw "Unexpected archive layout in $tmp" }
+    # Sanity check: these must exist in a complete download
+    foreach ($p in 'sp\src\vpc_scripts', 'sp\src\tier1', 'sp\src\vstdlib', 'sp\src\game\server') {
+        if (-not (Test-Path (Join-Path $src $p))) { $ok = $false }
+    }
+    if (-not $ok) {
+        Remove-Item $zip -Force -ErrorAction SilentlyContinue
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        throw "The Mapbase download was incomplete or damaged. It has been deleted; please run setup again."
+    }
+    New-Item -ItemType File -Path $done | Out-Null
+}
 
 function Fill([string]$from, [string]$to, [string[]]$extra = @()) {
     # /XC /XN /XO = skip files that already exist, so Hanoch's versions win

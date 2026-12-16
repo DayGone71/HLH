@@ -1,11 +1,12 @@
 # Builds the Hanoch game DLLs (client.dll, server.dll) on Windows and
 # publishes a ready-to-install mod folder as a downloadable artifact.
 #
+# The repository only needs Hanoch's own files. The build server downloads
+# Mapbase (pinned below) and lays Hanoch's files on top before compiling.
+#
 # Install: download the "hanoch-mod" artifact from the run, unzip it into
 #   ...\Steam\steamapps\sourcemods\hanoch\
 # then restart Steam and launch "Hanoch" from the library.
-#
-# Based on Mapbase's mapbase_build-base.yml.
 
 name: Build Hanoch
 
@@ -14,11 +15,13 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/build-hanoch.yml'
-      - 'sp/src/**'
-      - 'sp/game/hanoch/**'
+      - 'sp/**'
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+env:
+  MAPBASE_SHA: 'aa8ea106951985ecd578dc781718e4858389b077'
 
 jobs:
   build_windows:
@@ -26,23 +29,43 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v7
+    - name: Get Hanoch
+      uses: actions/checkout@v7
+      with:
+        path: hanoch
+
+    - name: Get Mapbase (pinned)
+      uses: actions/checkout@v7
+      with:
+        repository: mapbase-source/source-sdk-2013
+        ref: ${{ env.MAPBASE_SHA }}
+        path: mapbase
+        sparse-checkout: sp
+        persist-credentials: false
+
+    - name: Lay Hanoch's files over Mapbase
+      shell: bash
+      run: |
+        cp -r hanoch/sp/. mapbase/sp/
+        # Fill in any mod-folder files Hanoch doesn't have yet from Mapbase's template
+        cp -rn mapbase/sp/game/mod_episodic/. mapbase/sp/game/hanoch/
+        rm -f mapbase/sp/game/hanoch/resource/mod_episodic_english.txt
 
     - name: Add MSBuild to PATH
       uses: compnerd/gha-setup-vsdevenv@v7
 
     - name: Enable VS2022
-      working-directory: sp/src/vpc_scripts
+      working-directory: mapbase/sp/src/vpc_scripts
       shell: bash
       run: sed -i 's/^\($Conditional[ 	]\+VS2022[ 	]\+\).*/\1"1"/' newer_vs_toolsets.vpc
 
     - name: Build only the Episodic game projects
-      working-directory: sp/src
+      working-directory: mapbase/sp/src
       shell: bash
       run: sed -i 's/\/hl2 \/episodic/\/episodic/' creategameprojects.bat
 
     - name: Create project files
-      working-directory: sp/src
+      working-directory: mapbase/sp/src
       shell: cmd
       # https://github.com/ValveSoftware/source-sdk-2013/issues/72
       run: |
@@ -50,7 +73,7 @@ jobs:
         creategameprojects.bat
 
     - name: Build
-      working-directory: sp/src
+      working-directory: mapbase/sp/src
       shell: cmd
       run: |
         devenv games.sln /upgrade
@@ -58,13 +81,13 @@ jobs:
 
     - name: Check the DLLs were built
       shell: bash
-      run: ls -l sp/game/hanoch/bin/client.dll sp/game/hanoch/bin/server.dll
+      run: ls -l mapbase/sp/game/hanoch/bin/client.dll mapbase/sp/game/hanoch/bin/server.dll
 
     - name: Publish the mod folder
       uses: actions/upload-artifact@v7
       with:
         name: hanoch-mod
         path: |
-          sp/game/hanoch/
-          !sp/game/hanoch/bin/*.pdb
+          mapbase/sp/game/hanoch/
+          !mapbase/sp/game/hanoch/bin/*.pdb
         if-no-files-found: error

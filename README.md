@@ -8,9 +8,9 @@ A Half-Life 2 singleplayer mod. Frank Cain, a citizen of the Combine city of Han
 - `sp/game/hanoch/` - the mod folder that goes into `steamapps/sourcemods/hanoch/`.
 - `.github/workflows/build-hanoch.yml` - builds `client.dll` and `server.dll` on Windows for every push to `main`.
 
-## First-time setup
+## How the build works
 
-This repository holds only Hanoch's own files at first. Double-click `setup-mapbase.bat` once: it downloads the pinned Mapbase version and fills in the rest of the Source SDK code without touching Hanoch's files. Then commit everything.
+This repository only needs Hanoch's own files. On every push, GitHub's build server downloads Mapbase (the version pinned in the workflow), lays Hanoch's files on top and compiles. Nothing needs to be downloaded on your PC.
 
 ## Test map
 

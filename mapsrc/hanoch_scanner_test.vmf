@@ -458,14 +458,20 @@ entity
 entity
 {
 	"id" "45"
-	"classname" "game_player_equip"
-	"weapon_scanner" "1"
-	"item_suit" "1"
-	"origin" "0 -160 16"
+	"classname" "item_suit"
+	"spawnflags" "1"
+	"origin" "0 -192 8"
 }
 entity
 {
 	"id" "46"
+	"classname" "weapon_scanner"
+	"spawnflags" "0"
+	"origin" "0 -192 16"
+}
+entity
+{
+	"id" "47"
 	"classname" "light"
 	"_light" "255 244 228 350"
 	"_lightHDR" "-1 -1 -1 1"
@@ -477,7 +483,7 @@ entity
 }
 entity
 {
-	"id" "47"
+	"id" "48"
 	"classname" "light"
 	"_light" "255 244 228 120"
 	"_lightHDR" "-1 -1 -1 1"
@@ -489,37 +495,37 @@ entity
 }
 entity
 {
-	"id" "48"
+	"id" "49"
 	"classname" "npc_citizen"
 	"targetname" "citizen_1"
 	"angles" "0 270 0"
 	"citizentype" "1"
 	"ResponseContext" "citizenid:1"
-	"spawnflags" "0"
+	"spawnflags" "1048576"
 	"additionalequipment" "0"
 	"origin" "-128 96 0"
 }
 entity
 {
-	"id" "49"
+	"id" "50"
 	"classname" "npc_citizen"
 	"targetname" "citizen_2"
 	"angles" "0 270 0"
 	"citizentype" "1"
 	"ResponseContext" "citizenid:2"
-	"spawnflags" "0"
+	"spawnflags" "1048576"
 	"additionalequipment" "0"
 	"origin" "0 96 0"
 }
 entity
 {
-	"id" "50"
+	"id" "51"
 	"classname" "npc_citizen"
 	"targetname" "citizen_3"
 	"angles" "0 270 0"
 	"citizentype" "1"
 	"ResponseContext" "citizenid:3"
-	"spawnflags" "0"
+	"spawnflags" "1048576"
 	"additionalequipment" "0"
 	"origin" "128 96 0"
 }

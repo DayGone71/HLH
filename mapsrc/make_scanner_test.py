@@ -78,7 +78,10 @@ world += box((-R, R, 0), (R, R+T, H), WALL)                # north
 world += '}\n'
 
 ents = ent("info_player_start", (0, -192, 0), {"angles": "0 90 0", "spawnflags": "1"})
-ents += ent("game_player_equip", (0, -160, 16), {"weapon_scanner": "1", "item_suit": "1"})
+# Singleplayer ignores game_player_equip on spawn, so place the items where Frank spawns:
+# he picks them up instantly. The suit is needed for weapon switching and the HUD.
+ents += ent("item_suit", (0, -192, 8), {"spawnflags": "1"})
+ents += ent("weapon_scanner", (0, -192, 16), {"spawnflags": "0"})
 ents += ent("light", (0, 0, 176), {"_light": "255 244 228 350", "_lightHDR": "-1 -1 -1 1", "_quadratic_attn": "0", "_linear_attn": "1", "_constant_attn": "0", "style": "0"})
 ents += ent("light", (0, -160, 128), {"_light": "255 244 228 120", "_lightHDR": "-1 -1 -1 1", "_quadratic_attn": "0", "_linear_attn": "1", "_constant_attn": "0", "style": "0"})
 for i, x in enumerate((-128, 0, 128), start=1):
@@ -87,7 +90,7 @@ for i, x in enumerate((-128, 0, 128), start=1):
         "angles": "0 270 0",
         "citizentype": "1",          # Downtrodden
         "ResponseContext": f"citizenid:{i}",
-        "spawnflags": "0",
+        "spawnflags": "1048576",   # Not commandable: never joins the player squad / follows
         "additionalequipment": "0",
     })
 

@@ -1,0 +1,49 @@
+// Hanoch - Citizen Scanner
+// Placeholder visuals: borrows the bug bait hand model until a real scanner model exists.
+
+WeaponData
+{
+	"printname"			"CITIZEN SCANNER"
+	"viewmodel"			"models/weapons/v_bugbait.mdl"
+	"playermodel"		"models/weapons/w_bugbait.mdl"
+	"anim_prefix"		"Grenade"
+	"bucket"			"0"
+	"bucket_position"	"4"
+
+	"clip_size"			"-1"
+	"clip2_size"		"-1"
+	"default_clip"		"-1"
+	"default_clip2"		"-1"
+	"primary_ammo"		"None"
+	"secondary_ammo"	"None"
+
+	"weight"			"0"
+	"item_flags"		"0"
+
+	TextureData
+	{
+		"weapon"
+		{
+			"font"		"WeaponIcons"
+			"character"	"j"
+		}
+		"weapon_s"
+		{
+			"font"		"WeaponIconsSelected"
+			"character"	"j"
+		}
+		"crosshair"
+		{
+			"font"		"Crosshairs"
+			"character"	"Q"
+		}
+		"autoaim"
+		{
+			"file"		"sprites/crosshairs"
+			"x"			"0"
+			"y"			"48"
+			"width"		"24"
+			"height"	"24"
+		}
+	}
+}

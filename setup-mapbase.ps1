@@ -13,10 +13,11 @@ $tmp  = Join-Path $env:TEMP "hanoch-mapbase-$sha"
 $zip  = "$tmp.zip"
 
 if (-not (Test-Path $zip)) {
-    Write-Host "Downloading Mapbase (about 200 MB)..."
+    Write-Host "Downloading Mapbase (about 350-400 MB, no progress bar; can take 5-20 minutes)..."
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
-    Invoke-WebRequest "https://codeload.github.com/mapbase-source/source-sdk-2013/zip/$sha" -OutFile $zip
+    Invoke-WebRequest "https://codeload.github.com/mapbase-source/source-sdk-2013/zip/$sha" -OutFile "$zip.part"
+    Move-Item "$zip.part" $zip
 }
 
 if (-not (Test-Path $tmp)) {
@@ -49,7 +50,8 @@ if (Test-Path $old) { Remove-Item $old }
 
 foreach ($f in 'LICENSE', 'README', 'thirdpartylegalnotices.txt') {
     $dst = Join-Path $root $f
-    if (-not (Test-Path $dst)) { Copy-Item (Join-Path $src $f) $dst }
+    $from = Join-Path $src $f
+    if ((Test-Path $from) -and -not (Test-Path $dst)) { Copy-Item $from $dst }
 }
 
 Write-Host ""

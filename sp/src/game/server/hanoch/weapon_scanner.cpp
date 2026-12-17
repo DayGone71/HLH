@@ -3,7 +3,7 @@
 // Hanoch - Citizen Scanner
 //
 // A non-lethal "weapon". Primary fire scans whatever Frank is looking at.
-// If it is an NPC with a citizen ID, the ID is shown on screen.
+// If it is an NPC with a citizen ID, the ID and current health are shown on screen.
 //
 // Citizen IDs are set per NPC in Hammer with the standard ResponseContext
 // keyvalue, for example:   ResponseContext   "citizenid:1"
@@ -117,8 +117,9 @@ void CWeaponScanner::PrimaryAttack( void )
 	const char *pszID = pTarget->GetContextValue( "citizenid" );
 	if ( pszID && pszID[0] )
 	{
-		char szText[64];
-		Q_snprintf( szText, sizeof( szText ), "Citizen #%s", pszID );
+		char szText[96];
+		Q_snprintf( szText, sizeof( szText ), "Citizen #%s\nHealth: %d / %d",
+			pszID, pTarget->GetHealth(), pTarget->GetMaxHealth() );
 		ShowReadout( pOwner, szText, true );
 	}
 	else

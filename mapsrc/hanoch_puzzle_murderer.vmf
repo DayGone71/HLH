@@ -427,7 +427,7 @@ world
 		{
 			"id" "41"
 			"plane" "(0 400 240) (-16 400 240) (-16 400 -16)"
-			"material" "tools/toolsnodraw"
+			"material" "stone/stonewall050a"
 			"uaxis" "[1 0 0 0] 0.25"
 			"vaxis" "[0 0 -1 448] 0.25"
 			"rotation" "0"
@@ -508,7 +508,7 @@ world
 		{
 			"id" "49"
 			"plane" "(0 496 -16) (-16 496 -16) (-16 496 240)"
-			"material" "tools/toolsnodraw"
+			"material" "stone/stonewall050a"
 			"uaxis" "[1 0 0 0] 0.25"
 			"vaxis" "[0 0 -1 448] 0.25"
 			"rotation" "0"
@@ -976,7 +976,7 @@ world
 		{
 			"id" "96"
 			"plane" "(-352 656 -16) (-352 640 -16) (-352 640 176)"
-			"material" "tools/toolsnodraw"
+			"material" "stone/stonewall050a"
 			"uaxis" "[0 1 0 0] 0.25"
 			"vaxis" "[0 0 -1 192] 0.25"
 			"rotation" "0"
@@ -1035,7 +1035,7 @@ world
 		{
 			"id" "102"
 			"plane" "(-256 656 176) (-256 640 176) (-256 640 -16)"
-			"material" "tools/toolsnodraw"
+			"material" "stone/stonewall050a"
 			"uaxis" "[0 1 0 0] 0.25"
 			"vaxis" "[0 0 -1 192] 0.25"
 			"rotation" "0"
@@ -1127,7 +1127,7 @@ world
 		{
 			"id" "111"
 			"plane" "(-256 656 176) (-352 656 176) (-352 656 112)"
-			"material" "tools/toolsnodraw"
+			"material" "metal/metalwall076a"
 			"uaxis" "[1 0 0 0] 0.25"
 			"vaxis" "[0 0 -1 192] 0.25"
 			"rotation" "0"
@@ -2369,6 +2369,10 @@ entity
 	"panicmin" "10"
 	"panicmax" "20"
 	"lookrange" "1200"
+	"confrontrange" "160"
+	"aimcower" "2.5"
+	"aimconfess" "2.5"
+	"cowerrecover" "6"
 	"threatweapon" "weapon_357"
 	"origin" "576 448 192"
 	connections
@@ -2676,7 +2680,7 @@ entity
 	"origin" "-128 576 96"
 	connections
 	{
-		"OnTrigger" "txt_radio_kill,Display,,1.5,-1"
+		"OnTrigger" "txt_radio_kill,Display,,4,-1"
 		"OnTrigger" "relay_ret_kill,Enable,,0,-1"
 		"OnTrigger" "relay_ret_confess,Disable,,0,-1"
 		"OnTrigger" "relay_end_kill,Enable,,0,-1"
@@ -2695,7 +2699,7 @@ entity
 	connections
 	{
 		"OnTrigger" "txt_confess,Display,,0,-1"
-		"OnTrigger" "txt_radio_confess,Display,,4.5,-1"
+		"OnTrigger" "txt_radio_confess,Display,,5,-1"
 		"OnTrigger" "relay_ret_confess,Enable,,0,-1"
 		"OnTrigger" "relay_ret_kill,Disable,,0,-1"
 		"OnTrigger" "relay_end_confess,Enable,,0,-1"
@@ -3818,27 +3822,27 @@ entity
 entity
 {
 	"id" "376"
-	"classname" "prop_static"
+	"classname" "prop_physics"
 	"model" "models/props_wasteland/controlroom_desk001a.mdl"
 	"angles" "0 0 0"
-	"solid" "6"
 	"skin" "0"
 	"fademindist" "-1"
 	"fadescale" "1"
 	"disableshadows" "0"
+	"spawnflags" "8"
 	"origin" "-440 560 0"
 }
 entity
 {
 	"id" "377"
-	"classname" "prop_static"
+	"classname" "prop_physics"
 	"model" "models/props_wasteland/controlroom_chair001a.mdl"
 	"angles" "0 270 0"
-	"solid" "6"
 	"skin" "0"
 	"fademindist" "-1"
 	"fadescale" "1"
 	"disableshadows" "0"
+	"spawnflags" "8"
 	"origin" "-400 600 0"
 }
 entity

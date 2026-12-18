@@ -8,8 +8,11 @@ scanner and a revolver. Through the door is a holding room with five citizens.
   The tell    after the first shot everyone panics for 10-20 s, except #2,
               who never runs. #5 never stops running.
   Confession  scan #5, then keep looking at him. He hides behind other
-              citizens. Push him enough times (or leave him nowhere to hide)
-              with the revolver out and he cowers: "Alright, it was me!"
+              citizens. Push him 3 times (or leave him nowhere to hide with
+              the revolver out) and he cowers. Keep him under pressure (look
+              at him up close, or keep the revolver on him) and he confesses:
+              "Alright, it was me!"
+  Guns        aiming the revolver at anyone but #2 for 2.5 s makes them cower.
 
 Either way the door next to the officer opens. Walk back in, the officer
 takes the revolver, and the corridor behind that door ends the test.
@@ -314,7 +317,8 @@ E += ent("logic_hanoch_suspects", (576, 448, 192), {
     "spots": "spot_*", "hideprefix": "hide_",
     "waitmin": "4", "waitmax": "9", "scanpause": "4", "lookgrace": "2",
     "coverhold": "8", "hidesbeforecower": "3", "panicmin": "10", "panicmax": "20",
-    "lookrange": "1200", "threatweapon": "weapon_357",
+    "lookrange": "1200", "confrontrange": "160", "aimcower": "2.5", "aimconfess": "2.5", "cowerrecover": "6",
+    "threatweapon": "weapon_357",
 }, io=[
     ("OnInnocentKilled", "relay_gameover", "Trigger", "", "0", "-1"),
     ("OnShotFired", "branch_shots", "SetValue", "1", "0", "-1"),
@@ -341,7 +345,7 @@ for r, y in enumerate(SY):
 
 # --- Solved / game over logic --------------------------------------------------------
 E += ent("logic_relay", (-128, 576, 96), {"targetname": "relay_solved_kill", "spawnflags": "1"}, io=[
-    ("OnTrigger", "txt_radio_kill", "Display", "", "1.5", "-1"),
+    ("OnTrigger", "txt_radio_kill", "Display", "", "4", "-1"),
     ("OnTrigger", "relay_ret_kill", "Enable", "", "0", "-1"),
     ("OnTrigger", "relay_ret_confess", "Disable", "", "0", "-1"),
     ("OnTrigger", "relay_end_kill", "Enable", "", "0", "-1"),
@@ -351,7 +355,7 @@ E += ent("logic_relay", (-128, 576, 96), {"targetname": "relay_solved_kill", "sp
 ])
 E += ent("logic_relay", (-128, 592, 96), {"targetname": "relay_solved_confess", "spawnflags": "1"}, io=[
     ("OnTrigger", "txt_confess", "Display", "", "0", "-1"),
-    ("OnTrigger", "txt_radio_confess", "Display", "", "4.5", "-1"),
+    ("OnTrigger", "txt_radio_confess", "Display", "", "5", "-1"),
     ("OnTrigger", "relay_ret_confess", "Enable", "", "0", "-1"),
     ("OnTrigger", "relay_ret_kill", "Disable", "", "0", "-1"),
     ("OnTrigger", "relay_end_confess", "Enable", "", "0", "-1"),
@@ -466,7 +470,19 @@ def prop(model, pos, yaw, extra=None):
     kv = {"model": model, "angles": f"0 {yaw} 0", "solid": "6", "skin": "0",
           "fademindist": "-1", "fadescale": "1", "disableshadows": "0"}
     kv.update(extra or {})
+    if model in PHYSICS_ONLY:
+        # These models only work as physics props: keep them still instead.
+        kv.pop("solid", None)
+        kv["spawnflags"] = "8"   # motion disabled
+        return ent("prop_physics", pos, kv)
     return ent("prop_static", pos, kv)
+
+
+# VBSP deletes these as prop_static ("must be used on a dynamic entity").
+PHYSICS_ONLY = {
+    "models/props_wasteland/controlroom_chair001a.mdl",
+    "models/props_wasteland/controlroom_desk001a.mdl",
+}
 
 
 # Holding room: benches along the south wall, a camera watching from the corner
@@ -483,3 +499,7 @@ E += prop("models/props_trainstation/clock01.mdl", (-264, 258, 128), 90)
 cameras = 'cameras\n{\n\t"activecamera" "-1"\n}\ncordon\n{\n\t"mins" "(-1024 -1024 -1024)"\n\t"maxs" "(1536 1536 1024)"\n\t"active" "0"\n}\n'
 open(out, "w", newline="\r\n").write(world + E + cameras)
 print("wrote", out, "-", node_id - 1, "nodes,", len(spot_xy), "wander spots")
+
+# Texture any nodraw face the player can see (door sides showed as bright smears).
+from fix_hidden_faces import fix
+fix(out, verbose=False)

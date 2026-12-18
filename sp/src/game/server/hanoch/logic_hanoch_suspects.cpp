@@ -26,10 +26,16 @@
 //     whichever of that spot's hide spots puts the citizen between him and Frank.
 //     The citizen used as cover holds still for "coverhold" seconds. While hiding
 //     he re-checks every 1.5 seconds and moves again if Frank walked around.
-//   * Every forced move counts. With the threat weapon out (the revolver) he
-//     cowers and confesses after "hidesbeforecower" forced moves, or straight
-//     away when no hide spot works. Without the revolver he just runs to the
-//     free spot furthest from Frank.
+//   * Every forced move counts (hiding or running off). After "hidesbeforecower"
+//     forced moves he gives up and cowers, gun or not. With the threat weapon
+//     out (the revolver) he also cowers straight away when no hide spot works;
+//     without it he runs to the free spot furthest from Frank.
+//   * Guns are scary: aiming the threat weapon at any citizen except the brave
+//     one for "aimcower" seconds makes them cower. Innocents get back up after
+//     "cowerrecover" seconds without a gun on them. The suspect stays down.
+//   * Once down, the suspect confesses after "aimconfess" seconds of pressure:
+//     Frank looking at him from within "confrontrange", or aiming the revolver
+//     at him from anywhere.
 //   * A shot from any clip weapon makes everyone except the "brave" citizen
 //     run between spots for panicmin..panicmax seconds. The suspect never stops
 //     running after the first shot.
@@ -37,7 +43,8 @@
 // Outputs (the player is the !activator):
 //   OnSuspectScanned   the suspect was scanned for the first time
 //   OnSuspectHid       the suspect ran to a hide spot
-//   OnConfession       the suspect cowered and confessed
+//   OnSuspectCowered   the suspect gave up and cowers (no confession yet)
+//   OnConfession       Frank confronted the cowering suspect and he confessed
 //   OnSuspectKilled    the suspect died
 //   OnInnocentKilled   any other citizen died
 //   OnShotFired        Frank fired a clip weapon
@@ -72,7 +79,7 @@ static const char *s_DefaultModels =
 	"group01/male_06,group01/male_07,group01/male_08,group01/male_09,group01/female_01,"
 	"group01/female_02,group01/female_03,group01/female_04,group01/female_06,group01/female_07";
 
-ConVar hanoch_suspects_debug( "hanoch_suspects_debug", "0", FCVAR_NONE, "1 = print what the suspects controller decides to the console." );
+ConVar hanoch_suspects_debug( "hanoch_suspects_debug", "0", FCVAR_NONE, "1 = print what the suspects controller decides to the console, 2 = also print gun aim timers." );
 
 enum SuspectState_t
 {
@@ -127,6 +134,11 @@ private:
 	void	ReleaseSpots( int i );
 	void	ForceSuspect( void );
 	void	Cower( void );
+	void	CowerCitizen( int i );
+	void	UpdateAim( void );
+	bool	IsLookingAt( CBasePlayer *pPlayer, CAI_BaseNPC *pNPC, float flRange, float flDot );
+	bool	IsAimedAt( CBasePlayer *pPlayer, CAI_BaseNPC *pNPC, float flRange, float flDot );
+	Vector	GroundPos( const Vector &vecPos );
 
 	// per-think
 	void	CheckDeaths( void );
@@ -152,6 +164,10 @@ private:
 	float	m_flPanicMin;
 	float	m_flPanicMax;
 	float	m_flLookRange;
+	float	m_flConfrontRange;
+	float	m_flAimCower;
+	float	m_flAimConfess;
+	float	m_flCowerRecover;
 	bool	m_bStartDisabled;
 
 	// --- saved state ---
@@ -168,9 +184,13 @@ private:
 	float	m_flPanicUntil[SUSPECTS_MAX_CITIZENS];
 	float	m_flMoveStart[SUSPECTS_MAX_CITIZENS];
 	float	m_flPendingBegin[SUSPECTS_MAX_CITIZENS];	// 0 = nothing pending
+	float	m_flAimTime[SUSPECTS_MAX_CITIZENS];		// seconds the gun has been on them, in a row
+	float	m_flLastAimed[SUSPECTS_MAX_CITIZENS];
 
 	bool	m_bSuspectScanned;
 	bool	m_bSuspectForever;		// panics forever (after the first shot)
+	bool	m_bConfessed;
+	float	m_flConfessTime;
 	int		m_nHideCount;
 	int		m_iCover;				// citizen index used as cover, -1 none
 	float	m_flNextForce;			// look trigger cooldown
@@ -189,6 +209,7 @@ private:
 
 	COutputEvent	m_OnSuspectScanned;
 	COutputEvent	m_OnSuspectHid;
+	COutputEvent	m_OnSuspectCowered;
 	COutputEvent	m_OnConfession;
 	COutputEvent	m_OnSuspectKilled;
 	COutputEvent	m_OnInnocentKilled;
@@ -214,6 +235,10 @@ BEGIN_DATADESC( CLogicHanochSuspects )
 	DEFINE_KEYFIELD( m_flPanicMin, FIELD_FLOAT, "panicmin" ),
 	DEFINE_KEYFIELD( m_flPanicMax, FIELD_FLOAT, "panicmax" ),
 	DEFINE_KEYFIELD( m_flLookRange, FIELD_FLOAT, "lookrange" ),
+	DEFINE_KEYFIELD( m_flConfrontRange, FIELD_FLOAT, "confrontrange" ),
+	DEFINE_KEYFIELD( m_flAimCower, FIELD_FLOAT, "aimcower" ),
+	DEFINE_KEYFIELD( m_flAimConfess, FIELD_FLOAT, "aimconfess" ),
+	DEFINE_KEYFIELD( m_flCowerRecover, FIELD_FLOAT, "cowerrecover" ),
 	DEFINE_KEYFIELD( m_bStartDisabled, FIELD_BOOLEAN, "StartDisabled" ),
 
 	DEFINE_FIELD( m_bEnabled, FIELD_BOOLEAN ),
@@ -229,8 +254,12 @@ BEGIN_DATADESC( CLogicHanochSuspects )
 	DEFINE_AUTO_ARRAY( m_flPanicUntil, FIELD_TIME ),
 	DEFINE_AUTO_ARRAY( m_flMoveStart, FIELD_TIME ),
 	DEFINE_AUTO_ARRAY( m_flPendingBegin, FIELD_TIME ),
+	DEFINE_AUTO_ARRAY( m_flAimTime, FIELD_FLOAT ),
+	DEFINE_AUTO_ARRAY( m_flLastAimed, FIELD_TIME ),
 	DEFINE_FIELD( m_bSuspectScanned, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_bSuspectForever, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bConfessed, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_flConfessTime, FIELD_FLOAT ),
 	DEFINE_FIELD( m_nHideCount, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iCover, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flNextForce, FIELD_TIME ),
@@ -247,6 +276,7 @@ BEGIN_DATADESC( CLogicHanochSuspects )
 
 	DEFINE_OUTPUT( m_OnSuspectScanned, "OnSuspectScanned" ),
 	DEFINE_OUTPUT( m_OnSuspectHid, "OnSuspectHid" ),
+	DEFINE_OUTPUT( m_OnSuspectCowered, "OnSuspectCowered" ),
 	DEFINE_OUTPUT( m_OnConfession, "OnConfession" ),
 	DEFINE_OUTPUT( m_OnSuspectKilled, "OnSuspectKilled" ),
 	DEFINE_OUTPUT( m_OnInnocentKilled, "OnInnocentKilled" ),
@@ -267,6 +297,12 @@ CLogicHanochSuspects::CLogicHanochSuspects()
 	m_flPanicMin = 10.0f;
 	m_flPanicMax = 20.0f;
 	m_flLookRange = 1200.0f;
+	m_flConfrontRange = 160.0f;
+	m_flAimCower = 2.5f;
+	m_flAimConfess = 2.5f;
+	m_flCowerRecover = 6.0f;
+	m_bConfessed = false;
+	m_flConfessTime = 0.0f;
 	m_bStartDisabled = false;
 
 	m_bSpawned = false;
@@ -284,6 +320,7 @@ CLogicHanochSuspects::CLogicHanochSuspects()
 		m_iHide[i] = -1;
 		m_flNextMove[i] = m_flHoldUntil[i] = m_flPanicUntil[i] = m_flMoveStart[i] = m_flPendingBegin[i] = 0.0f;
 		m_vecTarget[i] = vec3_origin;
+		m_flAimTime[i] = m_flLastAimed[i] = 0.0f;
 	}
 }
 
@@ -505,6 +542,58 @@ bool CLogicHanochSuspects::HideTaken( int h, int iExcept )
 	return false;
 }
 
+// Frank is within flRange, looking at the NPC (dot of view and direction above flDot), with a clear line.
+bool CLogicHanochSuspects::IsLookingAt( CBasePlayer *pPlayer, CAI_BaseNPC *pNPC, float flRange, float flDot )
+{
+	Vector vecEye = pPlayer->EyePosition();
+	Vector vecTo = pNPC->WorldSpaceCenter() - vecEye;
+	float flDist = VectorNormalize( vecTo );
+	Vector vecForward;
+	pPlayer->EyeVectors( &vecForward );
+	if ( flDist > flRange || DotProduct( vecForward, vecTo ) < flDot )
+		return false;
+	trace_t tr;
+	UTIL_TraceLine( vecEye, pNPC->WorldSpaceCenter(), MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
+	return ( tr.fraction == 1.0f || tr.m_pEnt == pNPC );
+}
+
+// Frank's crosshair is on the NPC: either the view line hits him directly, or the view
+// is within the cone of his head, chest or middle. Checking several points matters up
+// close, where aiming at the face is far off the line to the body's centre.
+bool CLogicHanochSuspects::IsAimedAt( CBasePlayer *pPlayer, CAI_BaseNPC *pNPC, float flRange, float flDot )
+{
+	Vector vecEye = pPlayer->EyePosition();
+	Vector vecForward;
+	pPlayer->EyeVectors( &vecForward );
+
+	trace_t tr;
+	UTIL_TraceLine( vecEye, vecEye + vecForward * flRange, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
+	if ( tr.m_pEnt == pNPC )
+		return true;
+
+	Vector aPoints[3] = { pNPC->EyePosition(), pNPC->WorldSpaceCenter(), pNPC->BodyTarget( vecEye, false ) };
+	for ( int k = 0; k < 3; k++ )
+	{
+		Vector vecTo = aPoints[k] - vecEye;
+		float flDist = VectorNormalize( vecTo );
+		if ( flDist > flRange || DotProduct( vecForward, vecTo ) < flDot )
+			continue;
+		UTIL_TraceLine( vecEye, aPoints[k], MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction == 1.0f || tr.m_pEnt == pNPC )
+			return true;
+	}
+	return false;
+}
+
+// The floor under a spot marker. Spots sit a little above the floor in Hammer; if the
+// script aims at a point in the air, the NPC hops up to it and drops, which looks like a bob.
+Vector CLogicHanochSuspects::GroundPos( const Vector &vecPos )
+{
+	trace_t tr;
+	UTIL_TraceLine( vecPos + Vector( 0, 0, 16 ), vecPos - Vector( 0, 0, 64 ), MASK_NPCSOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+	return ( tr.fraction < 1.0f && !tr.startsolid ) ? tr.endpos : vecPos;
+}
+
 float CLogicHanochSuspects::YawTo( const Vector &from, const Vector &to )
 {
 	Vector d = to - from;
@@ -685,7 +774,8 @@ void CLogicHanochSuspects::MoveTo( int i, const Vector &vecPos, float flYaw, boo
 	pSS->KeyValue( "m_flRadius", "0" );
 	Q_snprintf( szBuf, sizeof( szBuf ), "%d", SUSPECTS_SS_MOVEFLAGS );
 	pSS->KeyValue( "spawnflags", szBuf );
-	pSS->SetAbsOrigin( vecPos );
+	Vector vecGround = GroundPos( vecPos );
+	pSS->SetAbsOrigin( vecGround );
 	pSS->SetAbsAngles( QAngle( 0, flYaw, 0 ) );
 	DispatchSpawn( pSS );
 	pSS->Activate();
@@ -742,7 +832,7 @@ void CLogicHanochSuspects::ForceSuspect( void )
 	CBaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
 	bool bArmed = pWeapon && FClassnameIs( pWeapon, STRING( m_iszThreatWeapon ) );
 
-	if ( bArmed && m_nHideCount >= m_nHidesBeforeCower )
+	if ( m_nHideCount >= m_nHidesBeforeCower )
 	{
 		DebugLog( "suspect breaks after %d forced moves\n", m_nHideCount );
 		Cower();
@@ -762,6 +852,7 @@ void CLogicHanochSuspects::ForceSuspect( void )
 		DebugLog( "suspect has nowhere to hide, retreats to spot %d\n", spot );
 		if ( spot >= 0 )
 		{
+			m_nHideCount++;		// running off counts as a forced move too
 			StopMoving( s );
 			ReleaseSpots( s );
 			m_iSpot[s] = spot;
@@ -800,18 +891,26 @@ static const char *FirstSequence( CAI_BaseNPC *pNPC, const char **ppszNames )
 
 void CLogicHanochSuspects::Cower( void )
 {
-	int s = m_nSuspect - 1;
+	CowerCitizen( m_nSuspect - 1 );
+}
+
+// Any citizen drops into a cower and stays there (innocents get up again in UpdateAim).
+void CLogicHanochSuspects::CowerCitizen( int s )
+{
 	CAI_BaseNPC *pNPC = Npc( s );
 	CBasePlayer *pPlayer = Player();
-	if ( !pNPC )
+	if ( !pNPC || m_iState[s] == SUS_DEAD || m_iState[s] == SUS_COWER )
 		return;
+	bool bSuspect = ( s == m_nSuspect - 1 );
 
 	StopMoving( s );
 	ReleaseSpots( s );
 	m_iState[s] = SUS_COWER;
-	if ( m_iCover >= 0 )
+	m_flLastAimed[s] = gpGlobals->curtime;
+	if ( bSuspect && m_iCover >= 0 )
 		m_flHoldUntil[m_iCover] = 0.0f;
-	m_iCover = -1;
+	if ( bSuspect || s == m_iCover )
+		m_iCover = -1;
 
 	// "cower" / "cower_Idle" exist on the HL2 male and female citizen animations.
 	static const char *s_Play[] = { "cower", "Fear_Reaction", NULL };
@@ -823,7 +922,7 @@ void CLogicHanochSuspects::Cower( void )
 	if ( pSS )
 	{
 		char szBuf[64];
-		Q_snprintf( szBuf, sizeof( szBuf ), "%s_cower", STRING( GetEntityName() ) );
+		Q_snprintf( szBuf, sizeof( szBuf ), "%s_cower_%d", STRING( GetEntityName() ), s + 1 );
 		pSS->KeyValue( "targetname", szBuf );
 		pSS->KeyValue( "m_iszEntity", STRING( pNPC->GetEntityName() ) );
 		pSS->KeyValue( "m_iszPlay", pszPlay ? pszPlay : "" );
@@ -841,8 +940,75 @@ void CLogicHanochSuspects::Cower( void )
 		m_flPendingBegin[s] = gpGlobals->curtime + 0.25f;
 	}
 
-	DebugLog( "suspect cowers (play '%s', idle '%s')\n", pszPlay ? pszPlay : "-", pszIdle ? pszIdle : "-" );
-	m_OnConfession.FireOutput( pPlayer, this );
+	DebugLog( "citizen_%d cowers (play '%s', idle '%s')\n", s + 1, pszPlay ? pszPlay : "-", pszIdle ? pszIdle : "-" );
+	if ( bSuspect )
+		m_OnSuspectCowered.FireOutput( pPlayer, this );
+}
+
+//-----------------------------------------------------------------------------
+// Guns are scary. Track how long the threat weapon has been on each citizen.
+//-----------------------------------------------------------------------------
+void CLogicHanochSuspects::UpdateAim( void )
+{
+	CBasePlayer *pPlayer = Player();
+	if ( !pPlayer )
+		return;
+	CBaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
+	bool bArmed = pWeapon && FClassnameIs( pWeapon, STRING( m_iszThreatWeapon ) );
+
+	for ( int i = 0; i < m_nCitizens; i++ )
+	{
+		if ( i == m_nBrave - 1 || m_iState[i] == SUS_DEAD )
+			continue;
+		CAI_BaseNPC *pNPC = Npc( i );
+		if ( !pNPC )
+			continue;
+
+		// HL2 lowers the weapon whenever the crosshair is on someone the player "likes",
+		// and citizens are player allies. Frank isn't anyone's buddy: make him neutral
+		// to them so the revolver stays up and actually points at people.
+		if ( pPlayer->IRelationType( pNPC ) == D_LI )
+			pPlayer->AddEntityRelationship( pNPC, D_NU, 0 );
+
+		bool bAimed = bArmed && IsAimedAt( pPlayer, pNPC, m_flLookRange, 0.97f );
+		if ( bAimed )
+		{
+			m_flAimTime[i] += SUSPECTS_THINK;
+			m_flLastAimed[i] = gpGlobals->curtime;
+		}
+		else
+		{
+			// Drain rather than reset, so a shaky aim for a moment doesn't start over.
+			m_flAimTime[i] = MAX( 0.0f, m_flAimTime[i] - 2.0f * SUSPECTS_THINK );
+		}
+		if ( bAimed && hanoch_suspects_debug.GetInt() > 1 )
+			DebugLog( "gun on citizen_%d: %.1f s\n", i + 1, m_flAimTime[i] );
+
+		bool bSuspect = ( i == m_nSuspect - 1 );
+		if ( m_iState[i] != SUS_COWER )
+		{
+			if ( m_flAimTime[i] >= m_flAimCower )
+			{
+				DebugLog( "citizen_%d had a gun on them for %.1f s\n", i + 1, m_flAimTime[i] );
+				m_flAimTime[i] = 0.0f;
+				CowerCitizen( i );
+			}
+		}
+		else if ( bSuspect )
+		{
+			// the confession is handled in UpdateSuspect
+		}
+		else if ( gpGlobals->curtime - m_flLastAimed[i] > m_flCowerRecover && m_flPendingBegin[i] == 0.0f )
+		{
+			// Innocent: nobody's pointing a gun any more, get back up.
+			if ( m_hSS[i].Get() )
+				UTIL_Remove( m_hSS[i].Get() );
+			m_hSS[i] = NULL;
+			m_iState[i] = SUS_STANDING;
+			m_flNextMove[i] = gpGlobals->curtime + random->RandomFloat( 1.0f, 3.0f );
+			DebugLog( "citizen_%d gets back up\n", i + 1 );
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -914,6 +1080,7 @@ void CLogicHanochSuspects::SuspectsThink( void )
 	if ( !m_bEnabled )
 		return;
 
+	UpdateAim();
 	UpdateSuspect();
 	for ( int i = 0; i < m_nCitizens; i++ )
 		UpdateCitizen( i );
@@ -998,9 +1165,7 @@ void CLogicHanochSuspects::CheckShots( void )
 void CLogicHanochSuspects::UpdateSuspect( void )
 {
 	int s = m_nSuspect - 1;
-	if ( s < 0 || s >= m_nCitizens || !m_bSuspectScanned )
-		return;
-	if ( m_iState[s] == SUS_DEAD || m_iState[s] == SUS_COWER )
+	if ( s < 0 || s >= m_nCitizens || m_iState[s] == SUS_DEAD )
 		return;
 
 	CBasePlayer *pPlayer = Player();
@@ -1008,22 +1173,29 @@ void CLogicHanochSuspects::UpdateSuspect( void )
 	if ( !pPlayer || !pNPC )
 		return;
 
-	// Is Frank looking straight at him, and can he actually see him?
-	bool bLookedAt = false;
-	if ( m_iState[s] != SUS_HIDE_MOVE && gpGlobals->curtime >= m_flNextForce )
+	if ( m_iState[s] == SUS_COWER )
 	{
-		Vector vecEye = pPlayer->EyePosition();
-		Vector vecTo = pNPC->WorldSpaceCenter() - vecEye;
-		float flDist = VectorNormalize( vecTo );
-		Vector vecForward;
-		pPlayer->EyeVectors( &vecForward );
-		if ( flDist < m_flLookRange && DotProduct( vecForward, vecTo ) > 0.96f )
+		// He talks after Frank keeps him under pressure for "aimconfess" seconds:
+		// looking at him from up close, or holding the revolver on him from anywhere.
+		CBaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
+		bool bArmed = pWeapon && FClassnameIs( pWeapon, STRING( m_iszThreatWeapon ) );
+		bool bPressed = IsAimedAt( pPlayer, pNPC, bArmed ? m_flLookRange : m_flConfrontRange, 0.9f );
+		m_flConfessTime = bPressed ? m_flConfessTime + SUSPECTS_THINK : MAX( 0.0f, m_flConfessTime - 2.0f * SUSPECTS_THINK );
+		if ( !m_bConfessed && m_flConfessTime >= m_flAimConfess )
 		{
-			trace_t tr;
-			UTIL_TraceLine( vecEye, pNPC->EyePosition(), MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
-			bLookedAt = ( tr.fraction == 1.0f || tr.m_pEnt == pNPC );
+			m_bConfessed = true;
+			DebugLog( "suspect confronted: confesses\n" );
+			m_OnConfession.FireOutput( pPlayer, this );
 		}
+		return;
 	}
+
+	if ( !m_bSuspectScanned )
+		return;		// he only dodges Frank's gaze once he knows he's been scanned
+
+	// Is Frank looking straight at him, and can he actually see him?
+	bool bLookedAt = ( m_iState[s] != SUS_HIDE_MOVE && gpGlobals->curtime >= m_flNextForce
+		&& IsLookingAt( pPlayer, pNPC, m_flLookRange, 0.96f ) );
 
 	if ( bLookedAt )
 	{

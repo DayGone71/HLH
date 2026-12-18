@@ -7,8 +7,8 @@ WeaponData
 	"viewmodel"			"models/weapons/v_stunbaton.mdl"
 	"playermodel"		"models/weapons/w_stunbaton.mdl"
 	"anim_prefix"		"stunstick"
-	"bucket"			"0"
-	"bucket_position"	"5"
+	"bucket"			"0"		// slot 1: Frank's tools. Positions start at 0, or the HUD draws empty rows above them
+	"bucket_position"	"1"
 
 	"clip_size"			"-1"
 	"clip2_size"		"-1"

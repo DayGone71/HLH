@@ -4,7 +4,7 @@
 // Then Hammer shows these entities with their settings, inputs and outputs.
 //=============================================================================
 
-@PointClass color(0 200 255) studio("models/weapons/w_bugbait.mdl") = weapon_scanner : "Hanoch: citizen scanner. Primary fire scans an NPC, shows its citizen ID and fires the NPC's OnUser1."
+@PointClass color(0 200 255) studio("models/weapons/w_bugbait.mdl") = weapon_scanner : "Hanoch: citizen scanner. Primary fire scans an NPC, shows ID, health and one data line, fires the NPC's OnUser1. Secondary fire cycles the line: Occupation, Status, Permit (NPC contexts occupation / status / permit)."
 [
 	targetname(target_source) : "Name"
 	angles(angle) : "Pitch Yaw Roll (Y Z X)" : "0 0 0"
@@ -33,11 +33,15 @@
 	scanpause(float) : "Pause when scanned (s)" : "4"
 	lookgrace(float) : "Grace after scanning the suspect (s)" : "2"
 	coverhold(float) : "Cover holds still (s)" : "8"
-	hidesbeforecower(integer) : "Forced moves before he breaks" : 3
+	hidesbeforecower(integer) : "Forced moves before he cowers" : 3 : "Hiding or running off both count. Gun or not."
+	confrontrange(float) : "Confront range" : "160" : "Unarmed, Frank must be this close and looking at the cowering suspect to make him talk."
+	aimcower(float) : "Gun: seconds to cower" : "2.5" : "Revolver aimed at a citizen (not the brave one) this long makes them cower."
+	aimconfess(float) : "Seconds to confess" : "2.5" : "Pressure on the cowering suspect this long makes him confess."
+	cowerrecover(float) : "Innocents get up after (s)" : "6" : "Seconds without a gun on them before a cowering innocent stands up."
 	panicmin(float) : "Panic min (s)" : "10"
 	panicmax(float) : "Panic max (s)" : "20"
 	lookrange(float) : "Look range" : "1200"
-	threatweapon(string) : "Threat weapon" : "weapon_357" : "He only cowers while Frank holds this weapon."
+	threatweapon(string) : "Threat weapon" : "weapon_357" : "With this out, he cowers at once when he has nowhere to hide."
 
 	input Enable(void) : "Citizens start moving."
 	input Disable(void) : "Citizens stop choosing new moves."
@@ -45,7 +49,8 @@
 
 	output OnSuspectScanned(void) : "The suspect was scanned for the first time."
 	output OnSuspectHid(void) : "The suspect ran to a hide spot."
-	output OnConfession(void) : "The suspect cowered and confessed."
+	output OnSuspectCowered(void) : "The suspect gave up and cowers (no confession yet)."
+	output OnConfession(void) : "Frank confronted the cowering suspect and he confessed."
 	output OnSuspectKilled(void) : "The suspect died."
 	output OnInnocentKilled(void) : "Any other citizen died."
 	output OnShotFired(void) : "Frank fired a clip weapon."
@@ -62,4 +67,47 @@
 	input Disable(void) : "Stop watching."
 
 	output OnUsed(void) : "Frank pressed E on the NPC. Frank is the !activator."
+]
+
+@PointClass color(255 120 0) iconsprite("editor/logic_auto.vmt") = logic_hanoch_plasmalab : "Hanoch: puzzle 2 'The Operator'. Spawns citizen_1..N on wait_1..N with random faces. Stamp one: they walk through the gate to the console and work the two buttons by their role. Lines: fires Display on game_text named txt_permit_N, txt_arrive_N, txt_stress_N_a/_b, txt_cower_N, txt_revoke_N, txt_revoke_cower_N, txt_one_operator, txt_too_late, txt_sci_reset (missing ones stay silent)."
+[
+	targetname(target_source) : "Name" : "plasmalab"
+	citizens(integer) : "Number of citizens" : 3
+	technician(integer) : "Technician ID (does it right)" : 3
+	reckless(integer) : "Reckless ID (fires first: game over)" : 2
+	nervous(integer) : "Nervous ID (cowers at the console)" : 1
+	occ1(string) : "Occupation #1" : "Ration_clerk" : "Underscores show as spaces on the scanner."
+	occ2(string) : "Occupation #2" : "Plasma_line_cleaner"
+	occ3(string) : "Occupation #3" : "Dark_matter_technician"
+	occ4(string) : "Occupation #4" : "Unassigned"
+	status1(string) : "Status #1" : "Anxious"
+	status2(string) : "Status #2" : "Eager"
+	status3(string) : "Status #3" : "Calm"
+	status4(string) : "Status #4" : "Calm"
+	models(string) : "Face pool" : "" : "Comma list under models/humans/. Empty = all group01 faces."
+	stresstime(float) : "Nervous dithering time (s)" : "5"
+	randombuttons(choices) : "Random button roles" : 1 : "Yes = which button fires is picked at random every run." = [ 0 : "No (button 1 fires)" 1 : "Yes" ]
+	ballspeed(float) : "Ball speed" : "450"
+	waitprefix(string) : "Wait spot prefix" : "wait_"
+	consolespot(target_destination) : "Console spot" : "console_spot"
+	pressspot1(target_destination) : "Press spot 1" : "press_spot_1"
+	pressspot2(target_destination) : "Press spot 2" : "press_spot_2"
+	button1(target_destination) : "Button 1" : "lab_button_1" : "func_button, start it locked."
+	button2(target_destination) : "Button 2" : "lab_button_2"
+	scientist(target_destination) : "Scientist" : "scientist" : "Use npc_citizen, not npc_kleiner (vital allies are immune to balls)."
+	catchpoint(target_destination) : "Catch point" : "ball_catch" : "info_target inside the catcher, behind the shutter."
+	launcher(target_destination) : "Ball launcher" : "ball_launcher"
+
+	input Permit(integer) : "Citizen with this ID was stamped (wired automatically)."
+	input Revoke(integer) : "Citizen with this ID lost the permit (wired automatically)."
+
+	output OnLaunch(void) : "Fire the ball: wire to the launcher's LaunchBall."
+	output OnCatcherOpen(void) : "Open the catcher shutter."
+	output OnCatcherClose(void) : "Close the catcher shutter."
+	output OnOperatorArrived(void) : "The operator reached the console."
+	output OnBallCaught(void) : "The ball was caught: solved."
+	output OnScientistKilled(void) : "The scientist died: game over."
+	output OnCitizenKilled(void) : "A citizen died: game over."
+	output OnCower(void) : "The nervous citizen broke down."
+	output OnPermitRefused(void) : "A second permit was refused (one operator at a time)."
 ]

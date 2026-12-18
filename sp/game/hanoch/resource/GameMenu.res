@@ -35,22 +35,34 @@
 	}
 	"6"
 	{
+		"label" "Test 2 - The Operator"
+		"command" "engine map hanoch_puzzle_operator"
+		"notmulti" "1"
+	}
+	"7"
+	{
 		"label" "Lab - Permit plaza"
 		"command" "engine map hanoch_plaza_test"
 		"notmulti" "1"
 	}
-	"7"
+	"8"
 	{
 		"label" "Lab - Scanner room"
 		"command" "engine map hanoch_scanner_test"
 		"notmulti" "1"
 	}
-	"8"
+	"9"
+	{
+		"label" "Act 2 - Battle Map 1"
+		"command" "engine map hanoch_battle_01"
+		"notmulti" "1"
+	}
+	"10"
 	{
 		"label" "#GameUI_GameMenu_Options"
 		"command" "OpenOptionsDialog"
 	}
-	"9"
+	"11"
 	{
 		"label" "#GameUI_GameMenu_Quit"
 		"command" "Quit"

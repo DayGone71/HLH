@@ -7,8 +7,8 @@ WeaponData
 	"viewmodel"			"models/weapons/v_bugbait.mdl"
 	"playermodel"		"models/weapons/w_bugbait.mdl"
 	"anim_prefix"		"Grenade"
-	"bucket"			"0"
-	"bucket_position"	"4"
+	"bucket"			"0"		// slot 1: Frank's tools. Positions start at 0, or the HUD draws empty rows above them
+	"bucket_position"	"0"
 
 	"clip_size"			"-1"
 	"clip2_size"		"-1"

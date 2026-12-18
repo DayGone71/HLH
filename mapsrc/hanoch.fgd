@@ -1,0 +1,65 @@
+//=============================================================================
+// Hanoch entities for Hammer++. Add this file as an extra Game Data file in
+// Tools > Options > Game Configurations (keep the Mapbase / HL2 ones above it).
+// Then Hammer shows these entities with their settings, inputs and outputs.
+//=============================================================================
+
+@PointClass color(0 200 255) studio("models/weapons/w_bugbait.mdl") = weapon_scanner : "Hanoch: citizen scanner. Primary fire scans an NPC, shows its citizen ID and fires the NPC's OnUser1."
+[
+	targetname(target_source) : "Name"
+	angles(angle) : "Pitch Yaw Roll (Y Z X)" : "0 0 0"
+	spawnflags(flags) = [ 1 : "Start constrained" : 0 ]
+]
+
+@PointClass color(0 200 255) studio("models/weapons/w_bugbait.mdl") = weapon_stamp : "Hanoch: permit stamp. Toggles the citizen's permit:1 context, fires OnUser2 (granted) or OnUser3 (revoked) on the NPC."
+[
+	targetname(target_source) : "Name"
+	angles(angle) : "Pitch Yaw Roll (Y Z X)" : "0 0 0"
+	spawnflags(flags) = [ 1 : "Start constrained" : 0 ]
+]
+
+@PointClass color(255 120 0) iconsprite("editor/logic_auto.vmt") = logic_hanoch_suspects : "Hanoch: runs a room of citizens for a find-the-guilty-one puzzle. Spawns the citizens itself (citizen_1..N) on info_target wander spots, with unique random faces."
+[
+	targetname(target_source) : "Name" : "suspects"
+	StartDisabled(choices) : "Start Disabled" : 1 : "Disabled = citizens stand still until Enable." = [ 0 : "No" 1 : "Yes" ]
+	citizens(integer) : "Number of citizens" : 5
+	suspect(integer) : "Guilty citizen ID" : 5
+	brave(integer) : "Citizen who never panics (0 = none)" : 2
+	spots(string) : "Wander spot names" : "spot_*" : "info_targets with these names are the spots citizens walk between."
+	hideprefix(string) : "Hide spot prefix" : "hide_" : "A hide spot is named prefix + its wander spot's name + anything, e.g. hide_spot_03_a."
+	models(string) : "Face pool" : "" : "Comma list under models/humans/, e.g. group01/male_01,group01/female_02. Empty = all group01 faces."
+	waitmin(float) : "Wait min (s)" : "4"
+	waitmax(float) : "Wait max (s)" : "9"
+	scanpause(float) : "Pause when scanned (s)" : "4"
+	lookgrace(float) : "Grace after scanning the suspect (s)" : "2"
+	coverhold(float) : "Cover holds still (s)" : "8"
+	hidesbeforecower(integer) : "Forced moves before he breaks" : 3
+	panicmin(float) : "Panic min (s)" : "10"
+	panicmax(float) : "Panic max (s)" : "20"
+	lookrange(float) : "Look range" : "1200"
+	threatweapon(string) : "Threat weapon" : "weapon_357" : "He only cowers while Frank holds this weapon."
+
+	input Enable(void) : "Citizens start moving."
+	input Disable(void) : "Citizens stop choosing new moves."
+	input Scanned(integer) : "Citizen with this ID was scanned (wired automatically)."
+
+	output OnSuspectScanned(void) : "The suspect was scanned for the first time."
+	output OnSuspectHid(void) : "The suspect ran to a hide spot."
+	output OnConfession(void) : "The suspect cowered and confessed."
+	output OnSuspectKilled(void) : "The suspect died."
+	output OnInnocentKilled(void) : "Any other citizen died."
+	output OnShotFired(void) : "Frank fired a clip weapon."
+]
+
+@PointClass color(255 120 0) iconsprite("editor/logic_auto.vmt") = logic_hanoch_usewatch : "Hanoch: fires OnUsed when Frank presses E while looking at the named NPC within reach. Gives NPCs without an OnPlayerUse output (like npc_metropolice) one."
+[
+	targetname(target_source) : "Name"
+	usetarget(target_destination) : "NPC to watch"
+	userange(float) : "Reach (units)" : "96"
+	StartDisabled(choices) : "Start Disabled" : 0 = [ 0 : "No" 1 : "Yes" ]
+
+	input Enable(void) : "Start watching."
+	input Disable(void) : "Stop watching."
+
+	output OnUsed(void) : "Frank pressed E on the NPC. Frank is the !activator."
+]

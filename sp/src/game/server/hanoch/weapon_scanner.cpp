@@ -3,7 +3,8 @@
 // Hanoch - Citizen Scanner
 //
 // A non-lethal "weapon". Primary fire scans whatever Frank is looking at.
-// If it is an NPC with a citizen ID, the ID and current health are shown on screen.
+// If it is an NPC with a citizen ID, the ID, current health and permit status
+// are shown on screen, and the NPC's OnUser1 output fires (see hanoch_tools.h).
 //
 // Citizen IDs are set per NPC in Hammer with the standard ResponseContext
 // keyvalue, for example:   ResponseContext   "citizenid:1"
@@ -15,6 +16,7 @@
 #include "basehlcombatweapon.h"
 #include "player.h"
 #include "in_buttons.h"
+#include "hanoch_tools.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -99,27 +101,23 @@ void CWeaponScanner::PrimaryAttack( void )
 	pOwner->SetAnimation( PLAYER_ATTACK1 );
 	SetWeaponIdleTime( gpGlobals->curtime + GetViewModelSequenceDuration() );
 
-	Vector vecStart = pOwner->Weapon_ShootPosition();
-	Vector vecForward;
-	pOwner->EyeVectors( &vecForward );
-
-	trace_t tr;
-	UTIL_TraceLine( vecStart, vecStart + vecForward * hanoch_scanner_range.GetFloat(),
-		MASK_SHOT, pOwner, COLLISION_GROUP_NONE, &tr );
-
-	CBaseEntity *pTarget = tr.m_pEnt;
-	if ( !pTarget || !pTarget->IsNPC() )
+	CBaseEntity *pTarget = Hanoch_ToolTarget( pOwner, hanoch_scanner_range.GetFloat() );
+	if ( !pTarget )
 	{
 		ShowReadout( pOwner, "NO TARGET", false );
 		return;
 	}
 
-	const char *pszID = pTarget->GetContextValue( "citizenid" );
-	if ( pszID && pszID[0] )
+	// Let the map react to the scan (NPC's OnUser1), registered or not.
+	Hanoch_FireUser( pTarget, 1, pOwner, this );
+
+	const char *pszID = Hanoch_CitizenID( pTarget );
+	if ( pszID )
 	{
-		char szText[96];
-		Q_snprintf( szText, sizeof( szText ), "Citizen #%s\nHealth: %d / %d",
-			pszID, pTarget->GetHealth(), pTarget->GetMaxHealth() );
+		char szText[128];
+		Q_snprintf( szText, sizeof( szText ), "Citizen #%s\nHealth: %d / %d\nPermit: %s",
+			pszID, pTarget->GetHealth(), pTarget->GetMaxHealth(),
+			Hanoch_HasPermit( pTarget ) ? "YES" : "NONE" );
 		ShowReadout( pOwner, szText, true );
 	}
 	else
@@ -135,19 +133,8 @@ void CWeaponScanner::ShowReadout( CBasePlayer *pPlayer, const char *pszText, boo
 {
 	EmitSound( bFound ? "NPC_CScanner.TakePhoto" : "HL2Player.UseDeny" );
 
-	hudtextparms_t params;
-	Q_memset( &params, 0, sizeof( params ) );
-	params.x = -1.0f;	// centred
-	params.y = 0.6f;
-	params.effect = 0;
-	params.r1 = bFound ? 120 : 255;
-	params.g1 = bFound ? 200 : 140;
-	params.b1 = bFound ? 255 : 80;
-	params.a1 = 255;
-	params.fadeinTime = 0.05f;
-	params.fadeoutTime = 0.5f;
-	params.holdTime = 2.0f;
-	params.channel = SCANNER_HUD_CHANNEL;
-
-	UTIL_HudMessage( pPlayer, params, pszText );
+	if ( bFound )
+		Hanoch_Readout( pPlayer, pszText, 120, 200, 255, SCANNER_HUD_CHANNEL );
+	else
+		Hanoch_Readout( pPlayer, pszText, 255, 140, 80, SCANNER_HUD_CHANNEL );
 }

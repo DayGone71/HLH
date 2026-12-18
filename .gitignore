@@ -101,3 +101,6 @@ sp/src/devtools/gcc9+support.o
 *.prt
 *.lin
 *.log
+
+# Local build log (build-local.ps1)
+build-log.txt
